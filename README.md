@@ -16,7 +16,7 @@ A polished browser chess game. Play **Nova**, a Stockfish-powered AI with chat c
 ## New in v2
 
 - **Bot vs Bot** with plain-English commentary on every move (what it does, how good it was by Stockfish eval, best-move comparison, opening name), eval bar, play/pause, speed and step controls
-- **Pink capture glow** for every piece you can take, including en passant
+- **Capture hints** use a lichess/chess.com-style hollow translucent ring on every piece you can take, including en passant
 - **Friend chat** with emoji reactions and an unread badge, plus **takeback requests** the opponent can accept or decline
 - 9 board themes and 4 open-license piece sets (choice saved on the device)
 - **Rankings**: local Elo-style profiles and leaderboard
