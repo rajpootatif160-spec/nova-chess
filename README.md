@@ -11,15 +11,22 @@ A polished browser chess game. Play **Nova**, a Stockfish-powered AI with chat c
 - Play a friend via a share link (peer-to-peer with PeerJS)
 - Clocks (none, 5+0, 10+0), undo vs the AI, resign, draw offer, rematch
 - Drag-and-drop or click-to-move, last-move and legal-move highlights, SAN move list, captured pieces
-- Three board themes, move sounds, and a layout that works on phones
+- Classic green or brown boards (plus more themes), crisp piece sets, move sounds, and a layout that works on phones
 
 ## New in v2
 
 - **Bot vs Bot** with plain-English commentary on every move (what it does, how good it was by Stockfish eval, best-move comparison, opening name), eval bar, play/pause, speed and step controls
 - **Capture hints** use a lichess/chess.com-style hollow translucent ring on every piece you can take, including en passant
 - **Friend chat** with emoji reactions and an unread badge, plus **takeback requests** the opponent can accept or decline
-- 9 board themes and 4 open-license piece sets (choice saved on the device)
+- Board themes and 3 open-license piece sets (choice saved on the device)
 - **Rankings**: local Elo-style profiles and leaderboard
+
+## New in v4
+
+- Capture hints use a lichess/chess.com-style hollow translucent ring (no pink glow)
+- Default **Merida** pieces (GPLv2+), with Classic (cburnett, GPLv2+) and Chessnut (Apache 2.0) as alternatives
+- Default board is chess.com-style classic green; a **Night** theme keeps black pieces readable with a light outline
+- Wood-style sounds for move, capture, check, castle, promotion, game start/end and low time, with a mute toggle in the header
 
 ## Global rankings
 
@@ -47,4 +54,4 @@ Then open the URL Vite prints. Production build: `npm run build` and `npm run pr
 
 - Rules: [chess.js](https://github.com/jhlywa/chess.js)
 - Engine: [Stockfish](https://stockfishchess.org/) (WASM, single-threaded)
-- Piece sets from [Lichess](https://github.com/lichess-org/lila): cburnett (GPLv2+), Merida (GPLv2+), Chessnut (Apache 2.0), RhosGFX (CC0)
+- Piece sets from [Lichess](https://github.com/lichess-org/lila): Merida (GPLv2+), cburnett (GPLv2+), Chessnut (Apache 2.0)

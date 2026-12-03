@@ -33,7 +33,7 @@ function topbar() {
   <button class="ib" id="rk" title="Rankings">🏆</button><button class="ib" id="theme" title="Board and pieces">🎨</button><button class="ib" id="snd" title="Sound">${isMuted() ? '🔇' : '🔊'}</button></div>`);
   $('#home', t).onclick = () => { if (!G || G.over || G.mode === 'bvb' || confirm('Leave this game?')) goHome(); };
   $('#theme', t).onclick = showStyle; $('#rk', t).onclick = showRankings;
-  $('#snd', t).onclick = (e) => { setMuted(!isMuted()); e.currentTarget.textContent = isMuted() ? '🔇' : '🔊'; };
+  $('#snd', t).onclick = (e) => { setMuted(!isMuted()); e.currentTarget.textContent = isMuted() ? '🔇' : '🔊'; if (!isMuted()) play('move'); };
   return t;
 }
 function modal(html) { closeModal(); const m = h(`<div class="modal" id="modal"><div class="mbox">${html}</div></div>`); document.body.append(m); return m; }
@@ -152,7 +152,7 @@ function startBvb() {
 function startGame(o) {
   teardownGame(true); closeModal();
   const chess = new Chess();
-  G = { ...o, gid: o.gid || rid(), chess, over: false, thinking: false, sel: null, legal: [], last: null, clocks: { w: o.time, b: o.time }, started: false, tick: Date.now(), prevEval: 0, rem: { me: false, opp: false }, drawOffered: false, tbPending: false, flipped: o.color === 'b', opp: net?.opp };
+  G = { ...o, gid: o.gid || rid(), chess, over: false, thinking: false, sel: null, legal: [], last: null, clocks: { w: o.time, b: o.time }, lowPlayed: { w: false, b: false }, lastLowBeat: -1, started: false, tick: Date.now(), prevEval: 0, rem: { me: false, opp: false }, drawOffered: false, tbPending: false, flipped: o.color === 'b', opp: net?.opp };
   if (o.mode === 'bvb') G.bvb = { plies: [], view: 0, playing: true, busy: false, speed: 'Normal', A: null };
   for (const m of o.moves || []) { try { chess.move(m); } catch { } }
   if (o.clocks) G.clocks = o.clocks;
@@ -352,13 +352,21 @@ function movesOf(res) {
   if (res.flags.includes('q')) moves.push({ from: 'a' + res.from[1], to: 'd' + res.from[1] });
   return moves;
 }
+function soundOf(res, over) {
+  if (over) return 'end';
+  if (G.chess.inCheck()) return 'check';
+  if (res.flags.includes('p')) return 'promote';
+  if (res.flags.includes('k') || res.flags.includes('q')) return 'castle';
+  if (res.captured) return 'capture';
+  return 'move';
+}
 function commit(mv, local, noAnim) {
   let res; try { res = G.chess.move(mv); } catch { return false; }
   G.sel = null; G.legal = [];
   renderBoard(movesOf(res), noAnim);
   if (!G.started) { G.started = true; } G.tick = Date.now(); G.drawOffered = false; $('#offer').replaceChildren();
   const over = G.chess.isGameOver();
-  play(over ? 'end' : G.chess.inCheck() ? 'check' : res.captured ? 'capture' : 'move');
+  play(soundOf(res, over));
   refresh();
   if (local && G.mode === 'friend') send({ t: 'move', m: mv, clocks: G.clocks });
   checkEnd();
@@ -494,7 +502,7 @@ async function bvbTick(manual) {
   const sans = c.history(), opening = findOpening(sans), prevOpening = findOpening(sans.slice(0, -1));
   const sgn = side === 'w' ? 1 : -1;
   const comm = explain(mv, { ply: sans.length, evalBefore: B.A.cp, evalAfter: -A2.cp, bestSan, mateThreat: A2.mate !== null && A2.mate < 0 && !over, opening, prevOpening });
-  B.plies.push({ san: mv.san, from: mv.from, to: mv.to, mover: side, mvs: movesOf(mv), comm, bestSan, bestEvalW: B.A.cp * sgn, opening, sound: over ? 'end' : c.inCheck() ? 'check' : mv.captured ? 'capture' : 'move' });
+  B.plies.push({ san: mv.san, from: mv.from, to: mv.to, mover: side, mvs: movesOf(mv), comm, bestSan, bestEvalW: B.A.cp * sgn, opening, sound: soundOf(mv, over) });
   B.A = A2; B.busy = false;
   if (B.view === B.plies.length - 1) bvbShow(B.plies.length, true); else { refresh(); }
   if (over) {
@@ -512,6 +520,9 @@ function tickClock() {
   if (!G || G.over || !G.time || !G.started) { G && (G.tick = Date.now()); return; }
   const now = Date.now(), t = G.chess.turn(); G.clocks[t] = Math.max(0, G.clocks[t] - (now - G.tick) / 1000); G.tick = now;
   drawClocks();
+  if (G.clocks[t] < 20 && G.lowPlayed && !G.lowPlayed[t]) { G.lowPlayed[t] = true; play('low'); }
+  const sec = Math.ceil(G.clocks[t]);
+  if (G.clocks[t] > 0 && G.clocks[t] < 10 && sec !== G.lastLowBeat) { G.lastLowBeat = sec; play('low'); }
   if (G.clocks[t] <= 0) { const w = opp(t); const mat = G.chess.board().flat().filter((p) => p && p.color === w && p.type !== 'k').length; end(mat ? w : null, 'Time out'); }
 }
 function drawClocks() {
