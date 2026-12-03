@@ -63,19 +63,60 @@ function showStyle() {
   };
 }
 async function showRankings() {
-  const render = (globalRows) => {
-    const p = rank.getProfile(), lb = rank.leaderboard();
+  let tab = rank.remote ? 'global' : 'local';
+  let globalRows = null, globalErr = null;
+  const loadGlobal = async () => {
+    if (!rank.remote) { globalErr = 'not-configured'; globalRows = null; return; }
+    try { globalRows = await rank.remote.top(50); globalErr = null; }
+    catch { globalRows = null; globalErr = 'offline'; }
+  };
+  const render = () => {
+    if (tab === 'global' && globalErr === 'offline') tab = 'local';
+    const p = rank.getProfile(), local = rank.leaderboard();
+    const showGlobal = tab === 'global' && globalErr !== 'offline';
+    const rows = showGlobal ? (globalRows || []) : local;
+    const empty = showGlobal && globalRows === null ? '<tr><td colspan="4" class="net">Loading the global board…</td></tr>' : (!rows.length ? '<tr><td colspan="4" class="net">No rated games yet.</td></tr>' : '');
+    const note = !rank.remote ? 'Ratings are saved on this device. Global rankings are not configured in this build.'
+      : globalErr === 'offline' ? 'Could not reach the global board. Showing this device until you are back online.'
+      : showGlobal ? 'Global board — top 50 by rating. Synced after every rated game.'
+      : 'Profiles stored on this device only.';
     const m = modal(`<h2 style="font-size:22px">🏆 Rankings</h2>
     <div class="persona" style="text-align:left"><div class="avatar">😎</div><div style="flex:1"><div class="nm" id="pname">${esc(p.name)}</div><div class="net">Rating <b id="prating">${p.rating}</b> · peak ${p.peak} · ${p.wins}W ${p.losses}L ${p.draws}D (${p.games} games)</div></div></div>
-    <div class="link" style="margin:0 0 10px"><input id="nm" maxlength="20" placeholder="Player name" value="${esc(p.name)}"><button class="btn sm" id="sw">Switch / new</button></div>
-    <h3 class="mh">${globalRows ? 'Global leaderboard' : 'Local leaderboard'}</h3>
-    <table class="lb"><tr><th>#</th><th>Player</th><th>Rating</th><th>W-L-D</th></tr>${(globalRows || lb).map((r, i) => `<tr class="${r.name === p.name ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)}</td><td>${r.rating}</td><td>${r.wins}-${r.losses}-${r.draws}</td></tr>`).join('')}</table>
-    <h3 class="mh">Recent games</h3><div class="recent">${p.history.slice(0, 6).map((g) => `<div>${g.score === 1 ? '✅ Win' : g.score === 0 ? '❌ Loss' : '🤝 Draw'} vs ${esc(g.vs)} <b style="color:${g.delta >= 0 ? 'var(--good)' : 'var(--bad)'}">${g.delta >= 0 ? '+' : ''}${g.delta}</b></div>`).join('') || '<div class="net">No rated games yet. Play the AI or a friend!</div>'}</div>
-    <p class="net" style="margin:10px 0">${rank.remote ? 'Connected to the global leaderboard.' : 'Ratings are saved on this device. Global rankings need a backend (see README).'}</p><button class="btn" id="done">Close</button>`);
-    $('#sw', m).onclick = () => { rank.switchProfile($('#nm', m).value); render(globalRows); };
+    <div class="link" style="margin:0 0 8px"><input id="nm" maxlength="24" placeholder="Player name (1–24 chars)" value="${esc(p.name)}"><button class="btn sm" id="sw">Use name</button></div>
+    <div class="net" id="nameerr" style="min-height:18px;margin:0 0 8px;color:var(--bad)"></div>
+    <div class="tabs rktabs"><button class="tab ${showGlobal ? 'on' : ''}" data-tab="global" ${rank.remote ? '' : 'disabled'}>🌍 Global</button><button class="tab ${showGlobal ? '' : 'on'}" data-tab="local">💻 This device</button></div>
+    <h3 class="mh">${showGlobal ? 'Global leaderboard' : 'This device'}</h3>
+    <table class="lb" id="lbtbl"><tr><th>#</th><th>Player</th><th>Rating</th><th>W-L-D</th></tr>${rows.map((r, i) => `<tr class="${r.name === p.name ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)}</td><td>${r.rating}</td><td>${r.wins}-${r.losses}-${r.draws}</td></tr>`).join('')}${empty}</table>
+    <h3 class="mh">Recent games (this device)</h3><div class="recent">${p.history.slice(0, 6).map((g) => `<div>${g.score === 1 ? '✅ Win' : g.score === 0 ? '❌ Loss' : '🤝 Draw'} vs ${esc(g.vs)} <b style="color:${g.delta >= 0 ? 'var(--good)' : 'var(--bad)'}">${g.delta >= 0 ? '+' : ''}${g.delta}</b></div>`).join('') || '<div class="net">No rated games yet. Play the AI or a friend!</div>'}</div>
+    <p class="net" style="margin:10px 0" id="rknote">${note}</p><button class="btn" id="done">Close</button>`);
+    m.querySelectorAll('.rktabs .tab').forEach((b) => b.onclick = () => {
+      if (b.disabled) return;
+      tab = b.dataset.tab;
+      if (tab === 'global' && rank.remote) loadGlobal().then(render);
+      else render();
+    });
+    $('#sw', m).onclick = async () => {
+      const wanted = rank.cleanName($('#nm', m).value);
+      const err = $('#nameerr', m);
+      if (!wanted) { err.textContent = 'Enter a name between 1 and 24 characters.'; return; }
+      if (rank.remote) {
+        const res = await rank.remote.takeName(wanted);
+        if (!res.ok && res.reason === 'taken') {
+          const e = res.existing;
+          err.textContent = `"${e.name}" is already on the global board (rating ${e.rating}, ${e.games} games). Pick a unique name, or use a name this device has already used.`;
+          return;
+        }
+        if (res.offline) err.style.color = 'var(--mut)', err.textContent = 'Saved on this device. It will sync when you are back online.';
+        else err.textContent = '';
+      } else { rank.switchProfile(wanted); err.textContent = ''; }
+      if (tab === 'global') await loadGlobal();
+      render();
+    };
     m.onclick = (e) => { if (e.target.id === 'done' || e.target === m) closeModal(); };
   };
-  render(null); if (rank.remote) { try { const rows = await rank.remote.top(); if (Array.isArray(rows)) render(rows); } catch { } }
+  if (rank.remote) await loadGlobal();
+  if (globalErr === 'offline') tab = 'local';
+  render();
 }
 
 /* ---------- home ---------- */

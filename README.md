@@ -21,12 +21,16 @@ A polished browser chess game. Play **Nova**, a Stockfish-powered AI with chat c
 - 9 board themes and 4 open-license piece sets (choice saved on the device)
 - **Rankings**: local Elo-style profiles and leaderboard
 
-## Global rankings (optional)
+## Global rankings
 
-Ratings are local by default. To make the leaderboard global, create a free Supabase project, run
-`create table players(name text primary key, rating int, games int, wins int, losses int, draws int, updated_at timestamptz default now());`
-enable row level security with insert/update/select policies for the anon role, and build with
-`VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run build`. The adapter lives in `src/rank.js`.
+The live site is built with a Supabase backend when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time (never commit those values). Use the publishable key (or a legacy JWT anon key), not the secret / service_role key.
+
+- The Rankings screen defaults to the **Global** board (top 50 by rating), with a **This device** tab for local profiles.
+- After every rated game the current profile is upserted.
+- If a name is already taken on the global board and this device has never used it, you will be asked to pick a unique name.
+- If the network is down, ratings still update locally and the board falls back to This device.
+
+Table: `public.players(name text primary key, rating, games, wins, losses, draws, updated_at)`. The anon role needs select, insert and update (name 1–24 characters).
 
 ## Run locally
 

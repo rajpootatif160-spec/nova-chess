@@ -121,3 +121,4 @@ button{font:inherit;color:inherit;cursor:pointer}
 .op{color:var(--acc2);font-size:12.5px;margin-bottom:2px}.cy{color:#cbd2e3;margin-top:3px}.cv{color:var(--mut);font-size:12px;margin-top:3px;font-family:ui-monospace,monospace}
 .col{--bs:min(100dvh - 190px,640px)}
 @media(max-width:900px){.comm{height:300px}.clist{height:110px}.col{--bs:min(100vw - 20px,100dvh - 280px,640px)}}
+.rktabs{margin:0 0 10px}.rktabs .tab:disabled{opacity:.45;cursor:not-allowed}
